@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Feed – Zyra</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+
+<!-- ░░░ Loading overlay ░░░ -->
+<div id="loadingOverlay" class="loading-overlay">
+    <div class="loading-spinner"></div>
+    <p class="loading-text">Loading Zyra…</p>
+</div>
+
+<div class="app">
+
+    <!-- ── Sidebar ── -->
+    <div class="sidebar">
+        <div class="sidebar-brand">
+            <span class="brand-icon">✦</span>
+            <span class="brand-name">Zyra</span>
+        </div>
+        <nav class="sidebar-nav">
+            <a href="/feed"          class="nav-item active">  <span class="nav-icon">🏠</span> Feed</a>
+            <a href="/profile"       class="nav-item">          <span class="nav-icon">👤</span> Profile</a>
+            <a href="/notifications" class="nav-item">
+                <span class="nav-icon">🔔</span> Notifications
+                <span id="notifBadge" class="badge" style="display:none"></span>
+            </a>
+            <a href="/logout"        class="nav-item nav-logout"><span class="nav-icon">🚪</span> Logout</a>
+        </nav>
+    </div>
+
+    <!-- ── Main content ── -->
+    <div class="main">
+
+        <!-- ── Search ── -->
+        <div class="card search-card">
+            <div class="search-wrap">
+                <span class="search-icon">🔍</span>
+                <input id="searchInput" type="text" placeholder="Search people on Zyra…"
+                       class="search-input" oninput="searchUsers(this.value)" autocomplete="off"/>
+            </div>
+            <div id="searchResults" class="search-results" style="display:none;"></div>
+        </div>
+
+        <!-- ── Feed toggle ── -->
+        <div class="feed-toggle">
+            <button id="btnFollowing" class="toggle-btn active-tab" onclick="setFeed('following')">Following</button>
+            <button id="btnExplore"   class="toggle-btn"            onclick="setFeed('all')">Explore</button>
+        </div>
+
+        <!-- ── Create Post ── -->
+        <div class="card create-post-card">
+            <h3 class="card-title">What's on your mind?</h3>
+
+            <div id="imgPreviewWrap" style="display:none;margin-bottom:10px;">
+                <img id="imgPreview" src="" alt="preview"
+                     style="max-width:100%;max-height:220px;border-radius:10px;object-fit:cover;"/>
+                <button onclick="clearImage()" class="btn-sm danger"
+                        style="margin-top:6px;width:auto;padding:4px 12px;font-size:0.8rem;">
+                    ✕ Remove image
+                </button>
+            </div>
+
+            <textarea id="postContent" placeholder="Share something…" rows="3"></textarea>
+
+            <div class="post-actions-bar">
+                <label for="postImage" class="btn-icon-upload" title="Attach image">
+                    📷 Photo
+                    <input type="file" id="postImage" accept="image/*" style="display:none"
+                           onchange="previewImage(this)"/>
+                </label>
+                <button onclick="createPost()" class="btn-primary">Post</button>
+            </div>
+        </div>
+
+        <!-- ── Posts feed ── -->
+        <div id="postsContainer">
+            <p class="loading-placeholder">Loading posts…</p>
+        </div>
+
+    </div><!-- /main -->
+</div><!-- /app -->
+
+<script>
+/* ══════════════════════════════════════════════════════════════════════════════
+   ZYRA FEED — COMPLETE JAVASCRIPT
+   ══════════════════════════════════════════════════════════════════════════════ */
+
+let currentFeed = 'following';
+
+// ── Feed toggle ───────────────────────────────────────────────────────────────
+function setFeed(type) {
+    currentFeed = type;
+    document.getElementById('btnFollowing').classList.toggle('active-tab', type === 'following');
+    document.getElementById('btnExplore').classList.toggle('active-tab',   type === 'all');
+    loadPosts();
+}
+
+// ── Load posts ────────────────────────────────────────────────────────────────
+async function loadPosts() {
+    const url = currentFeed === 'following' ? '/api/posts?feed=following' : '/api/posts';
+    try {
+        const res  = await fetch(url);
+        if (!res.ok) return;
+        const posts     = await res.json();
+        const container = document.getElementById('postsContainer');
+
+        if (!posts.length) {
+            container.innerHTML = currentFeed === 'following'
+                ? `<div class="card empty-state">
+                     <p>No posts yet from people you follow.</p>
+                     <button onclick="setFeed('all')" class="btn-secondary"
+                             style="margin-top:10px;width:auto;padding:8px 22px;">Explore All</button>
+                   </div>`
+                : `<div class="card empty-state"><p>No posts yet. Be the first! 🎉</p></div>`;
+            return;
+        }
+        container.innerHTML = posts.map(renderPost).join('');
+    } catch(e) { console.error('loadPosts error', e); }
+}
+
+function renderPost(p) {
+    const avatar = p.authorAvatar
+        ? `<div class="avatar-sm"><img src="${p.authorAvatar}" class="avatar-img" alt="avatar"></div>`
+        : `<div class="avatar-sm">${(p.authorName||p.author).charAt(0).toUpperCase()}</div>`;
+
+    const imgBlock = p.imagePath
+        ? `<div class="post-image-wrap"><img src="${p.imagePath}" class="post-image" alt="post image" loading="lazy"></div>`
+        : '';
+
+    return `
+    <div class="post" id="post-${p.id}">
+        <div class="post-header">
+            <a href="/profile/${p.authorId}" class="post-author-link">
+                ${avatar}
+                <div>
+                    <span class="post-author-name">@${p.author}</span>
+                    ${p.authorName !== p.author ? `<span class="post-author-full">${escHtml(p.authorName)}</span>` : ''}
+                </div>
+            </a>
+            <div style="display:flex;gap:8px;align-items:center;margin-left:auto;">
+                <span class="post-time">${p.createdAt}</span>
+                <button class="btn-icon" onclick="showReportPost(${p.id})" title="Report post">⚑</button>
+            </div>
+        </div>
+
+        <p class="post-content">${escHtml(p.content)}</p>
+        ${imgBlock}
+
+        <div class="post-footer">
+            <button class="btn-sm ${p.likedByMe ? 'liked' : ''}" onclick="likePost(${p.id}, this)">
+                ${p.likedByMe ? '❤️' : '🤍'} <span class="like-count">${p.likes}</span>
+            </button>
+            <button class="btn-sm" onclick="toggleComments(${p.id})">
+                💬 <span id="cmtCount-${p.id}">${p.commentCount}</span>
+            </button>
+        </div>
+
+        <div id="comments-${p.id}" class="comments-section" style="display:none;">
+            <div id="cmtList-${p.id}" class="comments-list"></div>
+            <div class="comment-input-row">
+                <input id="cmtInput-${p.id}" type="text" placeholder="Write a comment…"
+                       onkeydown="if(event.key==='Enter') submitComment(${p.id})"/>
+                <button class="btn-sm" onclick="submitComment(${p.id})"
+                        style="width:auto;padding:8px 16px;margin-top:0;">Send</button>
+            </div>
+        </div>
+    </div>`;
+}
+
+// ── Like post ─────────────────────────────────────────────────────────────────
+async function likePost(id, btn) {
+    const res = await fetch(`/api/posts/${id}/like`, { method: 'POST' });
+    if (!res.ok) return;
+    const data  = await res.json();
+    const liked = data.status === 'liked';
+    btn.className = 'btn-sm ' + (liked ? 'liked' : '');
+    btn.innerHTML = `${liked ? '❤️' : '🤍'} <span class="like-count">${
+        parseInt(btn.querySelector('.like-count').textContent) + (liked ? 1 : -1)
+    }</span>`;
+}
+
+// ── Comments ──────────────────────────────────────────────────────────────────
+async function toggleComments(id) {
+    const box = document.getElementById(`comments-${id}`);
+    if (box.style.display === 'none') {
+        box.style.display = 'block';
+        await refreshComments(id);
+    } else {
+        box.style.display = 'none';
+    }
+}
+
+async function refreshComments(id) {
+    const res  = await fetch(`/api/posts/${id}/comments`);
+    const cmts = await res.json();
+    document.getElementById(`cmtList-${id}`).innerHTML = cmts.length
+        ? cmts.map(renderComment).join('')
+        : `<p class="empty-comments">No comments yet.</p>`;
+    const cc = document.getElementById(`cmtCount-${id}`);
+    if (cc) cc.textContent = cmts.length;
+}
+
+function renderComment(c) {
+    return `
+    <div class="comment-item" id="cmt-${c.id}">
+        <a href="/profile/${c.authorId}" class="comment-author">@${escHtml(c.author)}</a>
+        <span class="comment-content">${escHtml(c.content)}</span>
+        <div class="comment-actions">
+            <button class="btn-sm btn-xs ${c.likedByMe ? 'liked' : ''}"
+                    onclick="likeComment(${c.id}, this)">
+                ${c.likedByMe ? '❤️' : '🤍'} ${c.likeCount}
+            </button>
+            <span class="comment-time">${c.createdAt}</span>
+        </div>
+    </div>`;
+}
+
+async function likeComment(commentId, btn) {
+    const res = await fetch(`/api/posts/comments/${commentId}/like`, { method: 'POST' });
+    if (!res.ok) return;
+    const postEl = btn.closest('[id^="comments-"]');
+    if (postEl) await refreshComments(postEl.id.replace('comments-', ''));
+}
+
+async function submitComment(id) {
+    const input   = document.getElementById(`cmtInput-${id}`);
+    const content = input.value.trim();
+    if (!content) return;
+    const res = await fetch(`/api/posts/${id}/comments`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content })
+    });
+    if (res.ok) {
+        input.value = '';
+        await refreshComments(id);
+    }
+}
+
+// ── Create post ───────────────────────────────────────────────────────────────
+//
+//  FIX APPLIED HERE:
+//  • Always use FormData — even for text-only posts.
+//  • Append "content" always, "image" only if a file was chosen.
+//  • Do NOT set Content-Type header — let the browser write it with boundary.
+//  • fetch() with `body: fd` automatically sets multipart/form-data + boundary.
+//
+async function createPost() {
+    const content = document.getElementById('postContent').value.trim();
+    if (!content) {
+        alert('Post content cannot be empty.');
+        return;
+    }
+
+    // Always use FormData — this is the key fix for the 415 error.
+    // FormData without a file is still valid multipart/form-data.
+    const fd = new FormData();
+    fd.append('content', content);
+
+    const fileInput = document.getElementById('postImage');
+    // Only append image if the user actually selected one
+    if (fileInput.files.length > 0) {
+        fd.append('image', fileInput.files[0]);
+    }
+
+    // CRITICAL: Do NOT set Content-Type header manually.
+    // The browser must generate it with the multipart boundary string.
+    // If you set it manually, the boundary is missing → server rejects with 400/415.
+    showLoader();
+    try {
+        const res = await fetch('/api/posts', {
+            method: 'POST',
+            body: fd
+            // NO 'Content-Type' header here — browser handles it automatically
+        });
+        hideLoader();
+
+        if (res.ok) {
+            document.getElementById('postContent').value = '';
+            clearImage();
+            loadPosts();
+        } else {
+            let err = { error: 'Failed to post.' };
+            try { err = await res.json(); } catch(_) {}
+            alert(err.error || 'Failed to post.');
+        }
+    } catch(e) {
+        hideLoader();
+        alert('Network error. Please try again.');
+    }
+}
+
+// ── Image preview ─────────────────────────────────────────────────────────────
+function previewImage(input) {
+    if (!input.files.length) return;
+    const reader = new FileReader();
+    reader.onload = e => {
+        document.getElementById('imgPreview').src = e.target.result;
+        document.getElementById('imgPreviewWrap').style.display = 'block';
+    };
+    reader.readAsDataURL(input.files[0]);
+}
+function clearImage() {
+    document.getElementById('postImage').value = '';
+    document.getElementById('imgPreview').src  = '';
+    document.getElementById('imgPreviewWrap').style.display = 'none';
+}
+
+// ── User Search ───────────────────────────────────────────────────────────────
+//
+//  GET /api/users/search?query=abc
+//  Displays: avatar, username, "Visit Profile" button, "Follow/Unfollow" button
+//
+let searchTimeout;
+function searchUsers(q) {
+    clearTimeout(searchTimeout);
+    const box = document.getElementById('searchResults');
+    if (!q.trim()) { box.style.display = 'none'; box.innerHTML = ''; return; }
+
+    searchTimeout = setTimeout(async () => {
+        try {
+            const res = await fetch(`/api/users/search?query=${encodeURIComponent(q)}`);
+            if (!res.ok) return;
+            const users = await res.json();
+
+            box.style.display = 'block';
+            if (!users.length) {
+                box.innerHTML = `<p class="search-empty">No users found.</p>`;
+                return;
+            }
+
+            box.innerHTML = users.map(u => {
+                const av = u.profilePicture
+                    ? `<div class="avatar-sm"><img src="${u.profilePicture}" class="avatar-img" alt="av"></div>`
+                    : `<div class="avatar-sm">${(u.fullName||u.username).charAt(0).toUpperCase()}</div>`;
+
+                return `
+                <div class="search-result-item" id="sri-${u.id}">
+                    ${av}
+                    <div class="search-result-info">
+                        <span class="search-result-name">@${escHtml(u.username)}</span>
+                        <span class="search-result-full">${escHtml(u.fullName || '')}</span>
+                    </div>
+                    <div class="search-result-actions">
+                        <a href="/profile/${u.id}" class="btn-sm btn-visit-sm">
+                            👤 Visit
+                        </a>
+                        <button id="fbtn-${u.id}"
+                                onclick="toggleFollow(${u.id})"
+                                class="btn-sm ${u.following ? 'btn-following' : ''}">
+                            ${u.following ? '✓ Following' : '+ Follow'}
+                        </button>
+                    </div>
+                </div>`;
+            }).join('');
+        } catch(e) { console.error('searchUsers error', e); }
+    }, 300);
+}
+
+// Close search results when clicking outside
+document.addEventListener('click', e => {
+    const card = document.querySelector('.search-card');
+    if (card && !card.contains(e.target)) {
+        const box = document.getElementById('searchResults');
+        box.style.display = 'none';
+    }
+});
+
+// ── Follow / Unfollow (from search results) ───────────────────────────────────
+//
+//  Toggle button: "Follow" ↔ "✓ Following"
+//  Updates UI instantly from API response.
+//
+async function toggleFollow(id) {
+    const res = await fetch(`/api/users/${id}/follow`, { method: 'POST' });
+    if (!res.ok) return;
+    const data    = await res.json();
+    const btn     = document.getElementById(`fbtn-${id}`);
+    const followed = data.status === 'followed';
+    if (btn) {
+        btn.textContent = followed ? '✓ Following' : '+ Follow';
+        btn.className   = 'btn-sm ' + (followed ? 'btn-following' : '');
+    }
+    // Refresh following feed if active
+    if (currentFeed === 'following') loadPosts();
+}
+
+// ── Report post ───────────────────────────────────────────────────────────────
+function showReportPost(postId) {
+    const reason = prompt('Why are you reporting this post? (optional)');
+    if (reason === null) return;
+    fetch(`/api/posts/${postId}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reason })
+    }).then(r => r.json()).then(d =>
+        alert(d.status === 'already_reported' ? 'You already reported this post.' : 'Post reported. Thank you.')
+    );
+}
+
+// ── Notification badge ────────────────────────────────────────────────────────
+async function loadNotifCount() {
+    try {
+        const res  = await fetch('/api/notifications/unread-count');
+        if (!res.ok) return;
+        const data  = await res.json();
+        const badge = document.getElementById('notifBadge');
+        if (data.count > 0) { badge.textContent = data.count; badge.style.display = 'inline-block'; }
+        else                { badge.style.display = 'none'; }
+    } catch(_) {}
+}
+
+// ── Loader helpers ────────────────────────────────────────────────────────────
+function showLoader() { document.getElementById('loadingOverlay').style.display = 'flex'; }
+function hideLoader() { document.getElementById('loadingOverlay').style.display = 'none'; }
+
+function escHtml(str) {
+    if (!str) return '';
+    const d = document.createElement('div');
+    d.appendChild(document.createTextNode(String(str)));
+    return d.innerHTML;
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+setFeed('following');
+loadNotifCount();
+setInterval(loadNotifCount, 30000);
+window.addEventListener('load', hideLoader);
+</script>
+</body>
+</html>

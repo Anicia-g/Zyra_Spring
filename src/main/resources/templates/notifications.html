@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Notifications – Zyra</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body>
+<div class="app">
+    <div class="sidebar">
+        <div class="sidebar-brand"><span class="brand-icon">✦</span><span class="brand-name">Zyra</span></div>
+        <nav class="sidebar-nav">
+            <a href="/feed"          class="nav-item">           <span class="nav-icon">🏠</span> Feed</a>
+            <a href="/profile"       class="nav-item">           <span class="nav-icon">👤</span> Profile</a>
+            <a href="/notifications" class="nav-item active">    <span class="nav-icon">🔔</span> Notifications</a>
+            <a href="/logout"        class="nav-item nav-logout"><span class="nav-icon">🚪</span> Logout</a>
+        </nav>
+    </div>
+    <div class="main">
+        <div class="card">
+            <h3 class="card-title">🔔 Notifications</h3>
+            <div id="notifContainer" style="margin-top:8px;">
+                <p class="loading-placeholder">Loading…</p>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+async function loadNotifications() {
+    const res = await fetch('/api/notifications');
+    const container = document.getElementById('notifContainer');
+    if (!res.ok) { container.innerHTML = '<p class="loading-placeholder">Could not load notifications.</p>'; return; }
+    const notifs = await res.json();
+    if (!notifs.length) { container.innerHTML = '<p class="loading-placeholder">You\'re all caught up! 🎉</p>'; return; }
+    container.innerHTML = notifs.map(n => `
+        <div class="notif-item ${n.isRead ? '' : 'notif-unread'}">
+            <span class="notif-icon">${getIcon(n.message)}</span>
+            <div>
+                <p style="margin:0;font-size:.92rem;">${escHtml(n.message)}</p>
+                <p style="margin:3px 0 0;font-size:.78rem;color:#9ca3af;">${n.createdAt}</p>
+            </div>
+        </div>`).join('');
+}
+function getIcon(msg) {
+    if (msg.includes('liked'))   return '❤️';
+    if (msg.includes('comment')) return '💬';
+    if (msg.includes('follow'))  return '👤';
+    if (msg.includes('⚠️'))      return '⚠️';
+    return '🔔';
+}
+function escHtml(str) {
+    const d = document.createElement('div');
+    d.appendChild(document.createTextNode(str));
+    return d.innerHTML;
+}
+loadNotifications();
+</script>
+</body>
+</html>

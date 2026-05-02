@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <title>Admin Login – SocialApp</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body class="center" style="background:linear-gradient(135deg,#1e1b4b,#312e81,#4c1d95);">
+<div class="card" style="max-width:380px;border:1px solid rgba(139,92,246,0.3);">
+    <div style="text-align:center;margin-bottom:8px;">
+        <span style="font-size:2.5rem;">🔐</span>
+    </div>
+    <h2 style="color:#4c1d95;">Admin Portal</h2>
+    <p class="subtitle">Restricted access only</p>
+
+    <form action="/login" method="post">
+        <div th:if="${param.error}" class="alert-error">Invalid admin credentials.</div>
+        <input type="text"     name="username" placeholder="Admin Username" required autofocus />
+        <input type="password" name="password" placeholder="Admin Password"  required />
+        <button type="submit" style="background:linear-gradient(135deg,#4c1d95,#6d28d9);">Sign In as Admin</button>
+    </form>
+
+    <p><a href="/login" style="color:#7c3aed;font-size:0.85rem;">← Back to user login</a></p>
+</div>
+</body>
+</html>

@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Zyra – Connect &amp; Share</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body class="auth-body">
+
+<!-- Loading overlay -->
+<div id="loadingOverlay" class="loading-overlay" style="display:none;">
+    <div class="loading-spinner"></div>
+    <p class="loading-text">Signing you in…</p>
+</div>
+
+<div class="auth-split">
+
+    <!-- Left branding panel -->
+    <div class="auth-brand-panel">
+        <div class="brand-hero">
+            <span class="brand-hero-icon">✦</span>
+            <h1 class="brand-hero-name">Zyra</h1>
+            <p class="brand-hero-tagline">Your world. Your voice. Your Zyra.</p>
+            <div class="brand-features">
+                <div class="brand-feature"><span>🌐</span> Connect with people</div>
+                <div class="brand-feature"><span>📸</span> Share moments</div>
+                <div class="brand-feature"><span>💬</span> Start conversations</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Right login form -->
+    <div class="auth-form-panel">
+        <div class="auth-card">
+            <h2 class="auth-title">Welcome back 👋</h2>
+            <p class="auth-subtitle">Sign in to your account</p>
+
+            <form action="/login" method="post" onsubmit="showLoader()">
+                <div th:if="${param.error}" class="alert-error">
+                    Invalid username or password.
+                </div>
+                <div th:if="${param.banned}" class="alert-error">
+                    Your account has been banned. Contact support.
+                </div>
+
+                <label class="field-label">Username</label>
+                <input type="text" name="username" placeholder="your_username" required autofocus />
+
+                <label class="field-label">Password</label>
+                <input type="password" name="password" placeholder="••••••••" required />
+
+                <button type="submit" class="btn-primary" style="margin-top:6px;">Sign In</button>
+            </form>
+
+            <div class="auth-divider"><span>or</span></div>
+            <p class="auth-switch">Don't have an account? <a href="/signup">Create one →</a></p>
+            <p style="text-align:center;margin-top:8px;">
+                <a href="/admin-login" style="color:#9ca3af;font-size:0.78rem;">Admin login</a>
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+function showLoader() {
+    document.getElementById('loadingOverlay').style.display = 'flex';
+}
+</script>
+</body>
+</html>

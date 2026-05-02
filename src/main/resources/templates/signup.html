@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join Zyra</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body class="auth-body">
+<div class="auth-split">
+    <div class="auth-brand-panel">
+        <div class="brand-hero">
+            <span class="brand-hero-icon">✦</span>
+            <h1 class="brand-hero-name">Zyra</h1>
+            <p class="brand-hero-tagline">Join millions sharing their world</p>
+        </div>
+    </div>
+    <div class="auth-form-panel">
+        <div class="auth-card">
+            <h2 class="auth-title">Create Account 🌸</h2>
+            <p class="auth-subtitle">It's free and always will be</p>
+
+            <form action="/register" method="post">
+                <div th:if="${param.error}" class="alert-error">Username already taken. Try another.</div>
+
+                <label class="field-label">Full Name</label>
+                <input type="text" name="fullName" placeholder="Jane Doe" required autofocus />
+
+                <label class="field-label">Email</label>
+                <input type="email" name="email" placeholder="jane@example.com" required />
+
+                <label class="field-label">Username</label>
+                <input type="text" name="username" placeholder="jane_doe"
+                       pattern="[a-zA-Z0-9_]+" title="Letters, numbers and underscores only" required />
+
+                <label class="field-label">Password</label>
+                <input type="password" name="password" placeholder="Min. 6 characters" required minlength="6" />
+
+                <label class="field-label">Bio <span style="color:#9ca3af;font-weight:400;">(optional)</span></label>
+                <textarea name="bio" placeholder="Tell people about yourself…" rows="2"
+                          style="min-height:60px;"></textarea>
+
+                <button type="submit" class="btn-primary" style="margin-top:8px;">Create Account</button>
+            </form>
+
+            <div class="auth-divider"><span>or</span></div>
+            <p class="auth-switch">Already have an account? <a href="/login">Sign in →</a></p>
+        </div>
+    </div>
+</div>
+</body>
+</html>

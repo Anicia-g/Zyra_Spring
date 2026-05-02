@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Panel – Zyra</title>
+    <link rel="stylesheet" th:href="@{/style.css}">
+</head>
+<body style="background:linear-gradient(135deg,#f5f3ff,#ede9fe);">
+<div class="app">
+    <div class="sidebar" style="background:rgba(76,29,149,0.08);">
+        <div class="sidebar-brand"><span class="brand-icon">✦</span><span class="brand-name">Zyra Admin</span></div>
+        <nav class="sidebar-nav">
+            <a href="/admin"  class="nav-item active"><span class="nav-icon">📊</span> Dashboard</a>
+            <a href="/logout" class="nav-item nav-logout"><span class="nav-icon">🚪</span> Logout</a>
+        </nav>
+    </div>
+
+    <div class="main">
+        <!-- Stats -->
+        <div class="card">
+            <h3 class="card-title">📊 Dashboard</h3>
+            <div class="admin-stats">
+                <div class="admin-stat-box purple">
+                    <p class="admin-stat-num" id="totalUsers">–</p>
+                    <p class="admin-stat-label">Users</p>
+                </div>
+                <div class="admin-stat-box pink">
+                    <p class="admin-stat-num" id="totalPosts">–</p>
+                    <p class="admin-stat-label">Posts</p>
+                </div>
+                <div class="admin-stat-box red">
+                    <p class="admin-stat-num" id="totalReports">–</p>
+                    <p class="admin-stat-label">Reports</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Admin tabs -->
+        <div class="card">
+            <div class="tab-bar">
+                <button class="tab-btn active-tab" onclick="showAdminTab('users')">👥 Users</button>
+                <button class="tab-btn"            onclick="showAdminTab('posts')">📝 Posts</button>
+                <button class="tab-btn"            onclick="showAdminTab('reports')">🚨 Reports</button>
+            </div>
+            <div id="adminContent" style="margin-top:16px;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+let allUsers = [], allPosts = [], allReports = [];
+
+async function loadAll() {
+    const [uRes, pRes, rRes] = await Promise.all([
+        fetch('/api/admin/users'),
+        fetch('/api/admin/posts'),
+        fetch('/api/admin/reports')
+    ]);
+    allUsers   = uRes.ok   ? await uRes.json()   : [];
+    allPosts   = pRes.ok   ? await pRes.json()   : [];
+    allReports = rRes.ok   ? await rRes.json()   : [];
+
+    document.getElementById('totalUsers').textContent   = allUsers.length;
+    document.getElementById('totalPosts').textContent   = allPosts.length;
+    document.getElementById('totalReports').textContent = allReports.length;
+
+    showAdminTab('users');
+}
+
+function showAdminTab(tab) {
+    document.querySelectorAll('.tab-btn').forEach((b,i) => {
+        b.classList.toggle('active-tab', ['users','posts','reports'][i] === tab);
+    });
+    const el = document.getElementById('adminContent');
+    if (tab === 'users') renderUsers(el);
+    else if (tab === 'posts') renderPosts(el);
+    else renderReports(el);
+}
+
+function renderUsers(el) {
+    if (!allUsers.length) { el.innerHTML = '<p class="empty-state-text">No users.</p>'; return; }
+    el.innerHTML = allUsers.map(u => `
+        <div class="admin-row">
+            <div class="avatar-sm">${(u.fullName||u.username).charAt(0).toUpperCase()}</div>
+            <div style="flex:1;">
+                <strong class="purple-text">@${u.username}</strong>
+                <span style="font-size:.82rem;color:#6b7280;margin-left:8px;">${u.fullName}</span>
+                ${u.email ? `<span style="font-size:.8rem;color:#9ca3af;display:block;">${u.email}</span>` : ''}
+                ${u.reportCount > 0 ? `<span class="report-badge">⚑ ${u.reportCount} reports</span>` : ''}
+                ${u.banned ? `<span class="banned-badge">🔒 BANNED</span>` : ''}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                ${u.banned
+                    ? `<button class="btn-sm" onclick="unbanUser(${u.id})" style="width:auto;padding:5px 12px;font-size:.8rem;margin-top:0;">🔓 Unban</button>`
+                    : `<button class="btn-sm danger" onclick="banUser(${u.id})" style="width:auto;padding:5px 12px;font-size:.8rem;margin-top:0;">🔒 Ban</button>`
+                }
+                <button class="btn-sm danger" onclick="deleteUser(${u.id})" style="width:auto;padding:5px 12px;font-size:.8rem;margin-top:0;">🗑 Remove</button>
+            </div>
+        </div>`).join('');
+}
+
+function renderPosts(el) {
+    if (!allPosts.length) { el.innerHTML = '<p class="empty-state-text">No posts.</p>'; return; }
+    el.innerHTML = allPosts.map(p => `
+        <div class="admin-row">
+            <div style="flex:1;">
+                <strong class="purple-text">@${p.author}</strong>
+                ${p.reportCount > 0 ? `<span class="report-badge">⚑ ${p.reportCount} reports</span>` : ''}
+                <p style="margin:4px 0;font-size:.91rem;">${escHtml(p.content)}</p>
+                <span style="font-size:.78rem;color:#9ca3af;">${p.createdAt} · ❤️ ${p.likes}</span>
+            </div>
+            <button class="btn-sm danger" onclick="deletePost(${p.id})"
+                    style="width:auto;padding:5px 12px;font-size:.8rem;margin-top:0;white-space:nowrap;">
+                🗑 Delete
+            </button>
+        </div>`).join('');
+}
+
+function renderReports(el) {
+    if (!allReports.length) { el.innerHTML = '<p class="empty-state-text">No reports yet.</p>'; return; }
+    el.innerHTML = allReports.map(r => `
+        <div class="admin-row">
+            <span class="report-type-badge">${r.type}</span>
+            <div style="flex:1;">
+                <strong>@${r.reporter}</strong> reported <strong>${escHtml(r.targetDesc||'')}</strong>
+                ${r.reason ? `<p style="font-size:.85rem;color:#6b7280;margin:3px 0;">"${escHtml(r.reason)}"</p>` : ''}
+                <span style="font-size:.78rem;color:#9ca3af;">${r.createdAt.substring(0,16).replace('T',' ')}</span>
+            </div>
+        </div>`).join('');
+}
+
+async function deleteUser(id) {
+    if (!confirm('Remove this user permanently?')) return;
+    await fetch(`/api/admin/user/${id}`, { method: 'DELETE' });
+    await loadAll();
+}
+async function banUser(id) {
+    if (!confirm('Ban this user?')) return;
+    await fetch(`/api/admin/user/${id}/ban`, { method: 'POST' });
+    await loadAll();
+}
+async function unbanUser(id) {
+    await fetch(`/api/admin/user/${id}/unban`, { method: 'POST' });
+    await loadAll();
+}
+async function deletePost(id) {
+    if (!confirm('Delete this post?')) return;
+    await fetch(`/api/admin/post/${id}`, { method: 'DELETE' });
+    await loadAll();
+}
+
+function escHtml(str) {
+    const d = document.createElement('div');
+    d.appendChild(document.createTextNode(str));
+    return d.innerHTML;
+}
+
+loadAll();
+</script>
+</body>
+</html>
